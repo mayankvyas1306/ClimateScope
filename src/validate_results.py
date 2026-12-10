@@ -9,6 +9,7 @@ import pandas as pd
 import config as cfg
 from src import dashboard_utils as dashboard
 from src.storage import atomic_file, read_json, write_json
+from src.profiles import selected_profile, validation_for
 
 ABS_TOL = 1e-8
 REL_TOL = 1e-10
@@ -93,8 +94,9 @@ def compare_groups(checks, name, computed, spark, keys, fields):
                     field in {"record_count", "rainy_days", "rainy_days_yoy"})
 
 
-def validate():
-    run = dashboard.read_current()
+def validate(profile=None):
+    run = dashboard.read_current(profile)
+    validation = validation_for(profile)
     metadata = read_json(run / "pipeline_metadata.json")
     quality = read_json(run / "data_quality.json")
     daily = daily_inputs(run / "clean_weather.parquet")
@@ -107,7 +109,12 @@ def validate():
             daily.temperature_range.sub(daily.expected_range).abs().gt(ABS_TOL).sum(), True)
     compare(checks, "Unique city-date rows", len(daily), len(daily.drop_duplicates(["city", "date"])), True)
     compare(checks, "Cleaning count reconciliation", quality["raw_count"],
-            len(daily) + quality["duplicates"] + quality["rejected_count"], True)
+            quality["clean_count"] + quality["duplicates"] + quality["rejected_count"], True)
+    if profile:
+        from src.hourly_validation import check_hourly
+        check_hourly(checks, compare, profile, metadata, quality, daily)
+    else:
+        compare(checks, "Daily cleaned records", quality["clean_count"], len(daily), True)
     for name, (keys, fields) in CHECKS.items():
         spark = pd.read_csv(run / f"{name}.csv")
         compare_groups(checks, name, expected(daily, keys), spark, keys, ["record_count", *fields])
@@ -144,14 +151,14 @@ def validate():
     # Publish CSV and summary together under a unique identifier before swapping the public pointer.
     from uuid import uuid4
     identifier = uuid4().hex
-    folder = cfg.VALIDATION / "runs" / identifier
+    folder = validation / "runs" / identifier
     with atomic_file(folder / "validation_results.csv", newline="") as stream:
         results.to_csv(stream, index=False)
     write_json(folder / "validation_summary.json", summary)
-    with atomic_file(cfg.VALIDATION / "validation_results.csv", newline="") as stream:
+    with atomic_file(validation / "validation_results.csv", newline="") as stream:
         results.to_csv(stream, index=False)
-    write_json(cfg.VALIDATION / "validation_summary.json", summary)
-    write_json(cfg.VALIDATION / "current.json", {"id": identifier})
+    write_json(validation / "validation_summary.json", summary)
+    write_json(validation / "current.json", {"id": identifier})
     return summary
 
 
@@ -161,7 +168,7 @@ def main():
     cfg.LOGS.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(filename=cfg.LOGS / "validation.log", level=logging.INFO)
     try:
-        summary = validate()
+        summary = validate(selected_profile())
     except Exception as exc:
         logging.exception("Validation failed to execute")
         parser.exit(1, f"Validation could not execute: {exc}\n")

@@ -1,0 +1,502 @@
+[
+  {
+    "name": "Bengaluru",
+    "latitude": 12.9716,
+    "longitude": 77.5946,
+    "region": "Karnataka",
+    "geonames_id": 1277333,
+    "geonames_name": "Bengaluru",
+    "geonames_latitude": 12.97194,
+    "geonames_longitude": 77.59369
+  },
+  {
+    "name": "Mysuru",
+    "latitude": 12.2958,
+    "longitude": 76.6394,
+    "region": "Karnataka",
+    "geonames_id": 1262321,
+    "geonames_name": "Mysuru",
+    "geonames_latitude": 12.29791,
+    "geonames_longitude": 76.63925
+  },
+  {
+    "name": "Mumbai",
+    "latitude": 19.076,
+    "longitude": 72.8777,
+    "region": "Maharashtra",
+    "geonames_id": 1275339,
+    "geonames_name": "Mumbai",
+    "geonames_latitude": 19.07283,
+    "geonames_longitude": 72.88261
+  },
+  {
+    "name": "Delhi",
+    "latitude": 28.6139,
+    "longitude": 77.209,
+    "region": "Delhi",
+    "geonames_id": 1273294,
+    "geonames_name": "Delhi",
+    "geonames_latitude": 28.65195,
+    "geonames_longitude": 77.23149
+  },
+  {
+    "name": "Chennai",
+    "latitude": 13.0827,
+    "longitude": 80.2707,
+    "region": "Tamil Nadu",
+    "geonames_id": 1264527,
+    "geonames_name": "Chennai",
+    "geonames_latitude": 13.08784,
+    "geonames_longitude": 80.27847
+  },
+  {
+    "name": "Hyderabad",
+    "latitude": 17.38405,
+    "longitude": 78.45636,
+    "region": "Telangana",
+    "geonames_id": 1269843,
+    "geonames_name": "Hyderabad",
+    "geonames_latitude": 17.38405,
+    "geonames_longitude": 78.45636
+  },
+  {
+    "name": "Kolkata",
+    "latitude": 22.56263,
+    "longitude": 88.36304,
+    "region": "West Bengal",
+    "geonames_id": 1275004,
+    "geonames_name": "Kolkata",
+    "geonames_latitude": 22.56263,
+    "geonames_longitude": 88.36304
+  },
+  {
+    "name": "Ahmedabad",
+    "latitude": 23.02579,
+    "longitude": 72.58727,
+    "region": "Gujarat",
+    "geonames_id": 1279233,
+    "geonames_name": "Ahmedabad",
+    "geonames_latitude": 23.02579,
+    "geonames_longitude": 72.58727
+  },
+  {
+    "name": "Pune",
+    "latitude": 18.51957,
+    "longitude": 73.85535,
+    "region": "Maharashtra",
+    "geonames_id": 1259229,
+    "geonames_name": "Pune",
+    "geonames_latitude": 18.51957,
+    "geonames_longitude": 73.85535
+  },
+  {
+    "name": "Surat",
+    "latitude": 21.19594,
+    "longitude": 72.83023,
+    "region": "Gujarat",
+    "geonames_id": 1255364,
+    "geonames_name": "Surat",
+    "geonames_latitude": 21.19594,
+    "geonames_longitude": 72.83023
+  },
+  {
+    "name": "Jaipur",
+    "latitude": 26.91962,
+    "longitude": 75.78781,
+    "region": "Rajasthan",
+    "geonames_id": 1269515,
+    "geonames_name": "Jaipur",
+    "geonames_latitude": 26.91962,
+    "geonames_longitude": 75.78781
+  },
+  {
+    "name": "Lucknow",
+    "latitude": 26.83928,
+    "longitude": 80.92313,
+    "region": "Uttar Pradesh",
+    "geonames_id": 1264733,
+    "geonames_name": "Lucknow",
+    "geonames_latitude": 26.83928,
+    "geonames_longitude": 80.92313
+  },
+  {
+    "name": "Kanpur",
+    "latitude": 26.46523,
+    "longitude": 80.34975,
+    "region": "Uttar Pradesh",
+    "geonames_id": 1267995,
+    "geonames_name": "Kanpur",
+    "geonames_latitude": 26.46523,
+    "geonames_longitude": 80.34975
+  },
+  {
+    "name": "Nagpur",
+    "latitude": 21.14631,
+    "longitude": 79.08491,
+    "region": "Maharashtra",
+    "geonames_id": 1262180,
+    "geonames_name": "Nagpur",
+    "geonames_latitude": 21.14631,
+    "geonames_longitude": 79.08491
+  },
+  {
+    "name": "Indore",
+    "latitude": 22.71792,
+    "longitude": 75.8333,
+    "region": "Madhya Pradesh",
+    "geonames_id": 1269743,
+    "geonames_name": "Indore",
+    "geonames_latitude": 22.71792,
+    "geonames_longitude": 75.8333
+  },
+  {
+    "name": "Bhopal",
+    "latitude": 23.25469,
+    "longitude": 77.40289,
+    "region": "Madhya Pradesh",
+    "geonames_id": 1275841,
+    "geonames_name": "Bhopal",
+    "geonames_latitude": 23.25469,
+    "geonames_longitude": 77.40289
+  },
+  {
+    "name": "Patna",
+    "latitude": 25.59408,
+    "longitude": 85.13563,
+    "region": "Bihar",
+    "geonames_id": 1260086,
+    "geonames_name": "Patna",
+    "geonames_latitude": 25.59408,
+    "geonames_longitude": 85.13563
+  },
+  {
+    "name": "Ranchi",
+    "latitude": 23.34316,
+    "longitude": 85.3094,
+    "region": "Jharkhand",
+    "geonames_id": 1258526,
+    "geonames_name": "Ranchi",
+    "geonames_latitude": 23.34316,
+    "geonames_longitude": 85.3094
+  },
+  {
+    "name": "Bhubaneswar",
+    "latitude": 20.27241,
+    "longitude": 85.83385,
+    "region": "Odisha",
+    "geonames_id": 1275817,
+    "geonames_name": "Bhubaneswar",
+    "geonames_latitude": 20.27241,
+    "geonames_longitude": 85.83385
+  },
+  {
+    "name": "Cuttack",
+    "latitude": 20.46497,
+    "longitude": 85.87927,
+    "region": "Odisha",
+    "geonames_id": 1273780,
+    "geonames_name": "Cuttack",
+    "geonames_latitude": 20.46497,
+    "geonames_longitude": 85.87927
+  },
+  {
+    "name": "Visakhapatnam",
+    "latitude": 17.73308,
+    "longitude": 83.31622,
+    "region": "Andhra Pradesh",
+    "geonames_id": 1258393,
+    "geonames_name": "Rasap\u016bdipalem",
+    "geonames_latitude": 17.73308,
+    "geonames_longitude": 83.31622
+  },
+  {
+    "name": "Vijayawada",
+    "latitude": 16.50745,
+    "longitude": 80.6466,
+    "region": "Andhra Pradesh",
+    "geonames_id": 1253184,
+    "geonames_name": "Vijayawada",
+    "geonames_latitude": 16.50745,
+    "geonames_longitude": 80.6466
+  },
+  {
+    "name": "Tirupati",
+    "latitude": 13.63551,
+    "longitude": 79.41989,
+    "region": "Andhra Pradesh",
+    "geonames_id": 1254360,
+    "geonames_name": "Tirupati",
+    "geonames_latitude": 13.63551,
+    "geonames_longitude": 79.41989
+  },
+  {
+    "name": "Kochi",
+    "latitude": 9.93988,
+    "longitude": 76.26022,
+    "region": "Kerala",
+    "geonames_id": 1273874,
+    "geonames_name": "Kochi",
+    "geonames_latitude": 9.93988,
+    "geonames_longitude": 76.26022
+  },
+  {
+    "name": "Thiruvananthapuram",
+    "latitude": 8.4855,
+    "longitude": 76.94924,
+    "region": "Kerala",
+    "geonames_id": 1254163,
+    "geonames_name": "Thiruvananthapuram",
+    "geonames_latitude": 8.4855,
+    "geonames_longitude": 76.94924
+  },
+  {
+    "name": "Kozhikode",
+    "latitude": 11.24802,
+    "longitude": 75.7804,
+    "region": "Kerala",
+    "geonames_id": 1265873,
+    "geonames_name": "Kozhikode",
+    "geonames_latitude": 11.24802,
+    "geonames_longitude": 75.7804
+  },
+  {
+    "name": "Coimbatore",
+    "latitude": 11.00555,
+    "longitude": 76.96612,
+    "region": "Tamil Nadu",
+    "geonames_id": 1273865,
+    "geonames_name": "Coimbatore",
+    "geonames_latitude": 11.00555,
+    "geonames_longitude": 76.96612
+  },
+  {
+    "name": "Madurai",
+    "latitude": 9.919,
+    "longitude": 78.11953,
+    "region": "Tamil Nadu",
+    "geonames_id": 1264521,
+    "geonames_name": "Madurai",
+    "geonames_latitude": 9.919,
+    "geonames_longitude": 78.11953
+  },
+  {
+    "name": "Mangaluru",
+    "latitude": 12.91723,
+    "longitude": 74.85603,
+    "region": "Karnataka",
+    "geonames_id": 1263780,
+    "geonames_name": "Mangaluru",
+    "geonames_latitude": 12.91723,
+    "geonames_longitude": 74.85603
+  },
+  {
+    "name": "Hubballi",
+    "latitude": 15.34776,
+    "longitude": 75.13378,
+    "region": "Karnataka",
+    "geonames_id": 1269920,
+    "geonames_name": "Hubballi",
+    "geonames_latitude": 15.34776,
+    "geonames_longitude": 75.13378
+  },
+  {
+    "name": "Belagavi",
+    "latitude": 15.85212,
+    "longitude": 74.50447,
+    "region": "Karnataka",
+    "geonames_id": 1276533,
+    "geonames_name": "Belagavi",
+    "geonames_latitude": 15.85212,
+    "geonames_longitude": 74.50447
+  },
+  {
+    "name": "Panaji",
+    "latitude": 15.49574,
+    "longitude": 73.82624,
+    "region": "Goa",
+    "geonames_id": 1260607,
+    "geonames_name": "Panjim",
+    "geonames_latitude": 15.49574,
+    "geonames_longitude": 73.82624
+  },
+  {
+    "name": "Nashik",
+    "latitude": 19.99727,
+    "longitude": 73.79096,
+    "region": "Maharashtra",
+    "geonames_id": 1261731,
+    "geonames_name": "Nashik",
+    "geonames_latitude": 19.99727,
+    "geonames_longitude": 73.79096
+  },
+  {
+    "name": "Aurangabad",
+    "latitude": 19.87757,
+    "longitude": 75.34226,
+    "region": "Maharashtra",
+    "geonames_id": 1278149,
+    "geonames_name": "Aurangabad",
+    "geonames_latitude": 19.87757,
+    "geonames_longitude": 75.34226
+  },
+  {
+    "name": "Rajkot",
+    "latitude": 22.29161,
+    "longitude": 70.79322,
+    "region": "Gujarat",
+    "geonames_id": 1258847,
+    "geonames_name": "R\u0101jkot",
+    "geonames_latitude": 22.29161,
+    "geonames_longitude": 70.79322
+  },
+  {
+    "name": "Bhuj",
+    "latitude": 23.25397,
+    "longitude": 69.66928,
+    "region": "Gujarat",
+    "geonames_id": 1275812,
+    "geonames_name": "Bhuj",
+    "geonames_latitude": 23.25397,
+    "geonames_longitude": 69.66928
+  },
+  {
+    "name": "Jaisalmer",
+    "latitude": 26.91763,
+    "longitude": 70.90387,
+    "region": "Rajasthan",
+    "geonames_id": 1269507,
+    "geonames_name": "Jaisalmer",
+    "geonames_latitude": 26.91763,
+    "geonames_longitude": 70.90387
+  },
+  {
+    "name": "Jodhpur",
+    "latitude": 26.26841,
+    "longitude": 73.00594,
+    "region": "Rajasthan",
+    "geonames_id": 1268865,
+    "geonames_name": "Jodhpur",
+    "geonames_latitude": 26.26841,
+    "geonames_longitude": 73.00594
+  },
+  {
+    "name": "Udaipur",
+    "latitude": 24.58584,
+    "longitude": 73.71346,
+    "region": "Rajasthan",
+    "geonames_id": 1253986,
+    "geonames_name": "Udaipur",
+    "geonames_latitude": 24.58584,
+    "geonames_longitude": 73.71346
+  },
+  {
+    "name": "Shimla",
+    "latitude": 31.10442,
+    "longitude": 77.16662,
+    "region": "Himachal Pradesh",
+    "geonames_id": 1256237,
+    "geonames_name": "Shimla",
+    "geonames_latitude": 31.10442,
+    "geonames_longitude": 77.16662
+  },
+  {
+    "name": "Dehradun",
+    "latitude": 30.32443,
+    "longitude": 78.03392,
+    "region": "Uttarakhand",
+    "geonames_id": 1273313,
+    "geonames_name": "Dehradun",
+    "geonames_latitude": 30.32443,
+    "geonames_longitude": 78.03392
+  },
+  {
+    "name": "Srinagar",
+    "latitude": 34.08565,
+    "longitude": 74.80555,
+    "region": "Jammu and Kashmir",
+    "geonames_id": 1255634,
+    "geonames_name": "Srinagar",
+    "geonames_latitude": 34.08565,
+    "geonames_longitude": 74.80555
+  },
+  {
+    "name": "Leh",
+    "latitude": 34.16504,
+    "longitude": 77.58402,
+    "region": "Ladakh",
+    "geonames_id": 1264976,
+    "geonames_name": "Leh",
+    "geonames_latitude": 34.16504,
+    "geonames_longitude": 77.58402
+  },
+  {
+    "name": "Chandigarh",
+    "latitude": 30.73629,
+    "longitude": 76.7884,
+    "region": "Chandigarh",
+    "geonames_id": 1274746,
+    "geonames_name": "Chandigarh",
+    "geonames_latitude": 30.73629,
+    "geonames_longitude": 76.7884
+  },
+  {
+    "name": "Amritsar",
+    "latitude": 31.62234,
+    "longitude": 74.87534,
+    "region": "Punjab",
+    "geonames_id": 1278710,
+    "geonames_name": "Amritsar",
+    "geonames_latitude": 31.62234,
+    "geonames_longitude": 74.87534
+  },
+  {
+    "name": "Guwahati",
+    "latitude": 26.1844,
+    "longitude": 91.7458,
+    "region": "Assam",
+    "geonames_id": 1271476,
+    "geonames_name": "Guwahati",
+    "geonames_latitude": 26.1844,
+    "geonames_longitude": 91.7458
+  },
+  {
+    "name": "Shillong",
+    "latitude": 25.56892,
+    "longitude": 91.88313,
+    "region": "Meghalaya",
+    "geonames_id": 1256523,
+    "geonames_name": "Shillong",
+    "geonames_latitude": 25.56892,
+    "geonames_longitude": 91.88313
+  },
+  {
+    "name": "Imphal",
+    "latitude": 24.80805,
+    "longitude": 93.9442,
+    "region": "Manipur",
+    "geonames_id": 1269771,
+    "geonames_name": "Imphal",
+    "geonames_latitude": 24.80805,
+    "geonames_longitude": 93.9442
+  },
+  {
+    "name": "Aizawl",
+    "latitude": 23.72894,
+    "longitude": 92.71791,
+    "region": "Mizoram",
+    "geonames_id": 1279186,
+    "geonames_name": "Aizawl",
+    "geonames_latitude": 23.72894,
+    "geonames_longitude": 92.71791
+  },
+  {
+    "name": "Sri Vijaya Puram",
+    "latitude": 11.66613,
+    "longitude": 92.74635,
+    "region": "Andaman and Nicobar",
+    "geonames_id": 1259385,
+    "geonames_name": "Port Blair",
+    "geonames_latitude": 11.66613,
+    "geonames_longitude": 92.74635
+  }
+]

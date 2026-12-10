@@ -1,4 +1,5 @@
 import logging
+import os
 import subprocess
 import sys
 from datetime import datetime
@@ -12,6 +13,7 @@ import config as cfg
 from src import hdfs_utils
 from src.dashboard_utils import LABELS, kpis, load_months, read_current, report, select
 from src.storage import read_json
+from src.profiles import hourly_profile
 
 TITLES = {
     "monthly_temperature": "Temperature Analysis", "seasonal_weather": "Seasonal Analysis",
@@ -47,9 +49,19 @@ def result_data(run):
     return load_months(run / "monthly_aggregates.csv"), read_json(run / "pipeline_metadata.json")
 
 
+def format_size(size):
+    units = ("B", "KiB", "MiB", "GiB", "TiB")
+    value = float(size)
+    for unit in units[:-1]:
+        if value < 1024:
+            return f"{value:,.1f} {unit}"
+        value /= 1024
+    return f"{value:,.1f} {units[-1]}"
+
+
 def data():
     try:
-        run = read_current()
+        run = read_current(hourly_profile())
         months, metadata = result_data(run)
         return run, months, metadata
     except FileNotFoundError:
@@ -61,7 +73,7 @@ def data():
 
 def last_attempt():
     try:
-        return read_json(cfg.OUTPUT / "last_attempt.json")
+        return read_json(hourly_profile().output / "last_attempt.json")
     except FileNotFoundError:
         return None
 
@@ -74,34 +86,41 @@ def cluster():
         return None, str(exc)[:600]
 
 
-def filters(months):
+def filters(months, profile=None):
     options = {
         "Cities": sorted(months.city.unique().tolist()), "Years": sorted(months.year.unique().tolist()),
         "Seasons": [season for season in cfg.SEASONS if season in set(months.season)],
     }
 
+    defaults = dict(options)
+    if profile and len(options["Cities"]) > 5:
+        preferred = [city for city in cfg.CITIES if city in options["Cities"]]
+        defaults["Cities"] = (preferred + [city for city in options["Cities"] if city not in preferred])[:5]
+    prefix = f"{profile.key}_" if profile else ""
+
     def reset():
-        for label, values in options.items():
-            st.session_state[f"selection_{label}"] = values
-            st.session_state[f"widget_{label}"] = values
+        for label, values in defaults.items():
+            st.session_state[f"{prefix}selection_{label}"] = values
+            st.session_state[f"{prefix}widget_{label}"] = values
 
     def persist(label):
-        st.session_state[f"selection_{label}"] = st.session_state[f"widget_{label}"]
+        st.session_state[f"{prefix}selection_{label}"] = st.session_state[f"{prefix}widget_{label}"]
 
     st.sidebar.header("Weather filters")
     st.sidebar.button("Reset filters", on_click=reset, width="stretch")
     for label, values in options.items():
-        key = f"widget_{label}"
-        current = st.session_state.get(f"selection_{label}", values)
+        key = f"{prefix}widget_{label}"
+        current = st.session_state.get(f"{prefix}selection_{label}", defaults[label])
         valid = [value for value in current if value in values]
         if key not in st.session_state or any(value not in values for value in st.session_state[key]):
             st.session_state[key] = valid
         selected = st.sidebar.multiselect(label, values, key=key, on_change=persist, args=(label,))
-        st.session_state[f"selection_{label}"] = selected
+        st.session_state[f"{prefix}selection_{label}"] = selected
 
 
-def active_filters(months):
-    chosen = [st.session_state[f"selection_{label}"] for label in ("Cities", "Years", "Seasons")]
+def active_filters(months, profile=None):
+    prefix = f"{profile.key}_" if profile else ""
+    chosen = [st.session_state[f"{prefix}selection_{label}"] for label in ("Cities", "Years", "Seasons")]
     filtered = select(months, *chosen)
     if filtered.empty:
         st.info("No records match these filters. Select at least one city, year and season with data.")
@@ -178,17 +197,17 @@ def render_charts(name, result, years, seasons, prefix):
     return title
 
 
-def show_reports(filtered, choices, insight_map, *, overview=False):
+def show_reports(filtered, choices, insight_map, *, overview=False, profile=None):
     _, years, seasons = choices
     if overview:
         for group in (("monthly_temperature", "rainfall_analysis"), ("seasonal_weather", "city_comparison")):
             for column, name in zip(st.columns(2), group):
                 with column:
-                    render_charts(name, report(filtered, name, years, seasons), years, seasons, "overview")
+                    render_charts(name, report(filtered, name, years, seasons, profile=profile), years, seasons, "overview")
         return
     for tab, name in zip(st.tabs(list(TITLES.values())), TITLES):
         with tab:
-            result = report(filtered, name, years, seasons)
+            result = report(filtered, name, years, seasons, profile=profile)
             render_charts(name, result, years, seasons, "analytics")
             for statement in insight_map[name]:
                 st.write(statement)
@@ -198,9 +217,10 @@ def show_reports(filtered, choices, insight_map, *, overview=False):
                                f"{name}.csv", "text/csv", key=f"download_{name}")
 
 
-def operation(module, timeout):
+def operation(module, timeout, *args):
     with st.spinner("Working…"):
-        result = subprocess.run([sys.executable, "-m", module], cwd=cfg.ROOT, text=True,
+        env = dict(os.environ, CLIMATESCOPE_PROFILE="expanded")
+        result = subprocess.run([sys.executable, "-m", module, *args], cwd=cfg.ROOT, text=True, env=env,
                                 encoding="utf-8", errors="replace", capture_output=True, timeout=timeout)
     if result.stdout.strip():
         st.code(result.stdout.strip(), language=None)

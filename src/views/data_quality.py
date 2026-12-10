@@ -2,13 +2,14 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-import config as cfg
 from src.storage import read_json
+from src.profiles import hourly_profile
 from src.ui import data, fail, local_time, operation, plot, raw_preview
 
 st.title("Data Quality and Validation")
 st.caption("Inspect input coverage, cleaning decisions and independent mathematical checks.")
 run, _, metadata = data()
+profile = hourly_profile()
 try:
     quality = read_json(run / "data_quality.json")
 except Exception as exc:
@@ -16,15 +17,18 @@ except Exception as exc:
     st.stop()
 
 for column, (label, key) in zip(st.columns(4), [
-    ("Source records", "raw_count"), ("Valid records", "clean_count"),
-    ("Exact duplicates removed", "duplicates"), ("Rejected records", "rejected_count"),
+    ("Source hours", "raw_count"), ("Valid hours", "clean_count"),
+    ("Exact duplicates removed", "duplicates"), ("Rejected hours", "rejected_count"),
 ]):
     column.metric(label, f"{quality[key]:,}", border=True)
-st.caption(f"{quality['conflicting_records']:,} conflicting records across {quality['conflicting_keys']:,} city-dates · "
-           f"{quality['invalid_records']:,} input records with invalid values or malformed data · "
-           f"{quality['missing_city_dates']:,} missing clean city-dates · {quality['coverage_percent']:.2f}% coverage")
-st.caption(f"Raw dates {quality['raw_date_min']} to {quality['raw_date_max']} · "
-           f"{quality['raw_missing_city_dates']:,} missing source city-dates · {quality['columns']} input columns")
+for column, label, value in zip(st.columns(4), ("Daily aggregates", "Incomplete city-days", "Missing city-days", "Daily coverage"),
+                                (f"{quality['daily_count']:,}", f"{quality['incomplete_days']:,}",
+                                 f"{quality['missing_days']:,}", f"{quality['daily_coverage_percent']:.2f}%")):
+    column.metric(label, value, border=True)
+st.caption(f"{quality['clean_count']:,}/{quality['expected_hours']:,} hours valid "
+           f"({quality['hourly_coverage_percent']:.2f}% of the configured scope). "
+           f"{quality['conflicting_keys']:,} conflicting city-hours. Only days with 24 valid hours enter analytics.")
+
 left, right = st.columns(2)
 with left:
     plot(px.bar(x=["Source", "Valid"], y=[quality["raw_count"], quality["clean_count"]],
@@ -35,7 +39,7 @@ with right:
                 labels={"index": "Field", "value": "Records", "variable": "Finding"}), "missing_values")
 coverage = pd.DataFrame(quality["cities"])
 plot(px.bar(coverage, x="city", y="coverage_percent", hover_data=["raw", "valid", "expected", "missing"],
-            title="Valid date coverage by city", labels={"city": "City", "coverage_percent": "Coverage (%)"},
+            title="Valid hourly coverage by city", labels={"city": "City", "coverage_percent": "Coverage (%)"},
             range_y=[0, 105]), "coverage")
 st.dataframe(coverage, hide_index=True, width="stretch")
 if quality["reasons"]:
@@ -43,9 +47,8 @@ if quality["reasons"]:
                 title="Rejection reasons", labels={"x": "Records", "y": "Reason"}), "rejections")
     st.caption("A rejected record can have more than one reason.")
 with st.expander("Cleaning methodology"):
-    st.write("Exact repeated CSV lines are counted once. Distinct lines sharing a valid city and date are quarantined "
-             "together. Missing or invalid values, out-of-scope dates or cities, non-finite numbers, negative rainfall, "
-             "out-of-range humidity and inconsistent temperatures are rejected and retained with reasons.")
+    st.write("Identical source lines count once. Different records for the same city and hour are quarantined. "
+             "Invalid hours are rejected. Days with 1–23 valid hours are incomplete, and days with zero are missing.")
 st.download_button("Download data quality summary", (run / "data_quality.json").read_bytes(),
                    "data_quality.json", "application/json")
 st.subheader("Dataset previews")
@@ -65,26 +68,36 @@ except Exception as exc:
 st.subheader("Independent validation")
 if st.button("Run independent validation", type="primary"):
     try:
-        result = operation("src.validate_results", 180)
+        result = operation("src.validate_results", 600)
         if result.returncode and result.stderr:
             st.error(result.stderr[-850:])
     except Exception as exc:
         fail(exc)
 try:
-    pointer = read_json(cfg.VALIDATION / "current.json")
+    pointer = read_json(profile.validation / "current.json")
     identifier = pointer["id"]
     if len(identifier) != 32 or any(char not in "0123456789abcdef" for char in identifier):
         raise ValueError("Invalid validation run identifier.")
-    folder = cfg.VALIDATION / "runs" / identifier
+    folder = profile.validation / "runs" / identifier
     summary = read_json(folder / "validation_summary.json")
     if summary["run_id"] != metadata["run_id"]:
         st.warning("Stale validation. The checks below used an earlier Spark run.")
     status = st.success if summary["status"] == "PASS" else st.error
     status(f"{summary['passed']:,}/{summary['total']:,} checks passed · {local_time(summary['executed_at'])}")
     result_file = folder / "validation_results.csv"
-    result = pd.read_csv(result_file)
+    result = pd.read_csv(result_file, nrows=5000)
     if summary["failed"]:
-        result = result.sort_values("status", kind="stable")
+        failures = []
+        displayed = 0
+        for chunk in pd.read_csv(result_file, chunksize=25000):
+            failed_chunk = chunk.loc[chunk.status.eq("FAIL")].head(5000 - displayed)
+            failures.append(failed_chunk)
+            displayed += len(failed_chunk)
+            if displayed == 5000:
+                break
+        result = pd.concat(failures, ignore_index=True)
+    if summary["total"] > len(result):
+        st.caption("The table shows up to 5,000 rows. Download the CSV for the complete check list.")
     st.dataframe(result, hide_index=True, width="stretch", height=300)
     st.download_button("Download validation results", result_file.read_bytes(), "validation_results.csv", "text/csv")
 except FileNotFoundError:

@@ -28,3 +28,28 @@ Baseline: [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md), a byte-for-byte co
 - Confirmed browser downloads for all six filtered analytical exports, the real HDFS CSV, quality JSON, independent validation CSV and a Plotly chart PNG. Verified chart zoom and reset controls.
 - Captured [Overview](docs/screenshots/overview.jpg) and [Weather Analytics](docs/screenshots/analytics.jpg) from the running dashboard.
 - Final regression after the routing and reset fixes: `bash scripts/run_tests.sh --live` reported **25 passed, 0 failed, 0 skipped** in 210.27 seconds. The latest published Spark run `483ee4c205974374bb78585bcdbe65cb` matched **29,335/29,335** checks. The focused dashboard suite also reported 3 passed. Each Bash script passed syntax checking.
+## Hourly ERA5 upgrade
+
+| Area | Implementation and evidence so far |
+| --- | --- |
+| Scope and coordinates | Verified all 50 city matches against official GeoNames exports. Configured target of 4,383,600 hourly records and 182,650 city-days. |
+| Downloader | Verified live ERA5 city-year responses, hourly units, timestamp grid and resumed checksum cache behavior. Tracks rolling weighted quotas and preserves verified CSVs on interruptions. |
+| HDFS and Spark | Genuine HDFS smoke run processed 17,568 hourly records for two downloaded city-years and produced 732 complete daily rows. Expanded results and raw files use separate namespaces. |
+| Independent validation | The real two-city smoke run passed 3,080 of 3,080 checks, including hourly-to-daily recomputation. |
+| Dashboard and full-size verification | Implemented expanded views and preserved the daily profile. The largest published run and dashboard checks are recorded below. |
+
+### Measured expanded snapshot · 10 December 2026
+
+- Published run `2ece611bcb1e4634badd02eed4cc45a3` processed **1,551,720 verified hours** in 177 separate ERA5 CSV batches. Coverage includes all 50 cities for 2016–2018 and 27 cities for 2019. Cache verification independently rechecked all 177 files. The rolling Open-Meteo quota paused acquisition at 35.40% of the configured scope.
+- Spark produced **64,655 complete city-days**. This snapshot had zero rejected hours, exact duplicates or incomplete observed days. Another 117,995 configured city-days had zero acquired hours. The original demo run pointer `a07f14ff577d48c6a849a1a3514cab16` stayed the same.
+- Actual HDFS sizes were 85,414,360 raw CSV bytes and 9,150,354 cleaned Snappy Parquet bytes, a 9.33× raw-to-cleaned size ratio. Processed and analytical outputs together used 10,790,246 bytes. HDFS reported 177 raw and 27 processed blocks across the published snapshot.
+- Measured Spark local[2] processing and publication took 45.56 seconds after 73.19 seconds for upload and input verification. It used 7 input partitions, 16 configured shuffle partitions and 15 cleaned hourly Parquet files.
+- Pandas passed **161,002 of 161,002** checks, including complete-hour coverage and independent hourly-to-daily comparisons. The browser showed actual coverage, all six analytical tabs, a rainfall CSV export, a verified hourly CSV download, a healthy HDFS block inspection and the validation result.
+- One sequential benchmark measurement per Spark master on the same published snapshot timed hourly Parquet read, daily aggregation and all six analytics. Measurements were 13.633 s for local[1], 16.002 s for local[2] and 11.171 s for local[4]. The daily counts and aggregate measures matched across runs. These timings describe this snapshot and machine.
+- The final WSL live suite passed **32 tests, with zero failures and zero skips**, in 180.55 seconds. It included both profiles, an actual HDFS upload/download/checksum and block inspection, the expanded dashboard pages, duplicate and incomplete-day fixtures, and the legacy pipeline in an isolated test namespace. The standalone expanded upload command passed on the two-city HDFS scope.
+
+### Hourly-only dashboard follow-up
+
+- Removed the dataset picker. All four pages and normal startup use the hourly archive. The older daily result remains available through explicit legacy CLI commands.
+- Restarted the WSL dashboards on ports 8501 and 8502. Browser verification showed 1,551,720 source hours, 64,655 complete city-days, Analytics navigation, and no dataset selector. The published hourly run identifier remained the same.
+- The live regression run passed 30 tests and exposed two test-isolation issues. After correcting the temporary output pointer and isolating the legacy Spark subprocess, all three affected tests passed on rerun. Both startup scripts passed Bash syntax checks.

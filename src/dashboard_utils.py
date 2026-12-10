@@ -5,6 +5,7 @@ from datetime import date, timedelta
 import pandas as pd
 
 import config as cfg
+from src.profiles import output_for
 from src.analytics import DERIVED, EXTREMA, GROUPS, METRICS, SUMS, YOY
 
 LABELS = {
@@ -50,19 +51,19 @@ def add_metrics(frame, fields):
     return frame
 
 
-def expected_days(years, seasons):
+def expected_days(years, seasons, start=cfg.START, end=cfg.END):
     total = 0
     for year in years:
         for month in range(1, 13):
             season_index = 0 if month <= 2 else 1 if month <= 5 else 2 if month <= 9 else 3
             if cfg.SEASONS[season_index] in seasons:
-                first = max(cfg.START, date(year, month, 1))
-                last = min(cfg.END, date(year, month, calendar.monthrange(year, month)[1]))
+                first = max(start, date(year, month, 1))
+                last = min(end, date(year, month, calendar.monthrange(year, month)[1]))
                 total += max(0, (last - first + timedelta(days=1)).days)
     return total
 
 
-def report(frame, name, years=(), seasons=()):
+def report(frame, name, years=(), seasons=(), profile=None):
     keys = GROUPS[name]
     result = add_metrics(combine(frame, keys), METRICS[name])
     output = [*keys, "record_count", *METRICS[name]]
@@ -73,7 +74,7 @@ def report(frame, name, years=(), seasons=()):
             result[f"{field}_yoy"] = by_city[field].diff().where(consecutive)
             output.append(f"{field}_yoy")
     if name == "city_comparison" and years and seasons:
-        result["expected_days"] = expected_days(years, seasons)
+        result["expected_days"] = expected_days(years, seasons, profile.start, profile.end) if profile else expected_days(years, seasons)
         result["coverage_pct"] = 100 * result.record_count / result.expected_days
         output.extend(["expected_days", "coverage_pct"])
     return result[output]
@@ -84,9 +85,10 @@ def kpis(frame):
     return overall.to_dict()
 
 
-def read_current():
-    pointer = cfg.OUTPUT / "current.json"
+def read_current(profile=None):
+    output = output_for(profile)
+    pointer = output / "current.json"
     run_id = json.loads(pointer.read_text(encoding="utf-8"))["run_id"]
     if len(run_id) != 32 or any(char not in "0123456789abcdef" for char in run_id):
         raise ValueError("Invalid published run identifier.")
-    return cfg.OUTPUT / "runs" / run_id
+    return output / "runs" / run_id

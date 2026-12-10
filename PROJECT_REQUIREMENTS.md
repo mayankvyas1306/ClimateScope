@@ -1931,3 +1931,11 @@ Prefer correctness, reliability, maintainability and functional completeness ove
 Do not generate academic submission documents.
 
 Begin the actual implementation now.
+## Expanded hourly ERA5 upgrade
+
+- Preserve the original daily demo and add a configurable hourly profile for 50 GeoNames-verified Indian cities and 2016–2025 Asia/Kolkata dates. Complete scope is 4,383,600 hourly records and 182,650 complete city-days.
+- Cache verified city-year CSV batches with SHA-256, units, model and coordinates. Resume within Open-Meteo weighted quotas. Require an explicit flag to process a partial snapshot and report its actual coverage.
+- Store source, quarantined hours, cleaned hourly Parquet, day completeness, daily Parquet and six analyses in a separate HDFS namespace. Retain earlier successful runs and the daily demo.
+- Use Spark window functions for hourly conflict detection and Spark aggregates for daily measurements. Include only city-days with 24 valid hours in weather analytics. Hourly extrema come from the individual hourly temperatures.
+- Display genuine dataset counts, coverage, storage, Spark measurements and HDFS block information within the four existing dashboard pages. Retain filters and CSV downloads.
+- Independently validate the hourly aggregation in bounded Pandas batches and verify the six analyses, weighted filters and fixture cases. Record actual acquisition, Spark, benchmarking and test evidence in TASKS.md.

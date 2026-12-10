@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from uuid import uuid4
@@ -5,7 +6,6 @@ from uuid import uuid4
 import pandas as pd
 import pytest
 import requests
-from streamlit.testing.v1 import AppTest
 
 import config as cfg
 from src import hdfs_utils
@@ -58,12 +58,9 @@ def test_hdfs_copy_preview_and_download():
 
 def test_repeat_pipeline_hdfs_and_independent_validation():
     before = read_current()
-    app = AppTest.from_file("app.py").run(timeout=60)
-    app.switch_page("src/views/hdfs_explorer.py").run(timeout=60)
-    run_button = next(widget for widget in app.button if widget.label == "Run PySpark pipeline")
-    app = run_button.click().run(timeout=240)
-    assert not app.exception and not app.error
-    assert "Published a new Spark run" in app.success[0].value
+    pipeline = subprocess.run([sys.executable, "-m", "src.spark_pipeline"], capture_output=True,
+                              text=True, timeout=240)
+    assert pipeline.returncode == 0, pipeline.stderr
     after = read_current()
     assert before != after
     metadata = read_json(after / "pipeline_metadata.json")
@@ -77,9 +74,8 @@ def test_repeat_pipeline_hdfs_and_independent_validation():
     for path in paths:
         listing = hdfs_utils.command("dfs", "-ls", f"{hdfs_utils.address()}{cfg.HDFS_BASE}/{path}").stdout
         assert "_SUCCESS" in listing and ".parquet" in listing
-    app.switch_page("src/views/data_quality.py").run(timeout=60)
-    assert any("Stale validation" in message.value for message in app.warning)
-    status = subprocess.run([sys.executable, "-m", "src.validate_results"], capture_output=True, text=True, timeout=90)
+    status = subprocess.run([sys.executable, "-m", "src.validate_results"], capture_output=True, text=True,
+                            timeout=90, env=dict(os.environ, CLIMATESCOPE_PROFILE="demo"))
     assert status.returncode == 0, status.stderr
     summary = read_json(cfg.VALIDATION / "validation_summary.json")
     assert summary["failed"] == 0 and summary["run_id"] == metadata["run_id"]

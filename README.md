@@ -1,6 +1,6 @@
 # ClimateScope
 
-ClimateScope analyses historical daily temperatures, rainfall and relative humidity for Bengaluru, Mysuru, Mumbai, Delhi and Chennai from 2020 through 2025. Open-Meteo supplies ERA5 historical reanalysis estimates. The project stores real CSV data on single-node Hadoop HDFS, processes it with PySpark, exports Parquet and presents interactive charts in Streamlit and Plotly.
+ClimateScope analyses historical temperature, rainfall and humidity using hourly ERA5 records for 50 Indian cities. Open-Meteo supplies ERA5 historical reanalysis estimates. The project stores real CSV data on single-node Hadoop HDFS, processes it with PySpark, exports Parquet and presents interactive charts in Streamlit and Plotly.
 
 ## Start the installed application
 
@@ -10,7 +10,54 @@ Run this from the cloned project directory in Ubuntu or WSL. Keep the terminal o
 bash scripts/start.sh
 ```
 
-Open [ClimateScope](http://localhost:8501). On a cold start, HDFS may take about 35 seconds to leave safe mode. The script checks the live cluster, downloads the dataset when needed, runs Spark when published outputs are missing or stale, and starts Streamlit. The first run needs internet access for the Open-Meteo download. Each teammate gets a separate local HDFS instance and dataset cache. Use `Ctrl+C` to stop Streamlit. In Ubuntu, stop the dedicated Hadoop daemons with `bash scripts/stop_hadoop.sh` when finished.
+Open [ClimateScope](http://localhost:8501). On a cold start, HDFS may take about 35 seconds to leave safe mode. The script checks the live cluster and opens the published hourly results. For a new installation, follow the hourly download and processing steps below first. Each teammate gets a separate local HDFS instance and dataset cache. Use `Ctrl+C` to stop Streamlit. In Ubuntu, stop the dedicated Hadoop daemons with `bash scripts/stop_hadoop.sh` when finished.
+
+## Hourly dataset
+
+The dashboard opens the 50-city ERA5 archive directly. The default scope is 1 January 2016 through 31 December 2025 in Asia/Kolkata, with a target of 4,383,600 hourly records and 182,650 complete city-days. Coordinates and GeoNames IDs are in [cities_era5.json](cities_era5.json). The original five locations retain their coordinates after comparison against the GeoNames gazetteer. [GeoNames data export](https://download.geonames.org/export/dump/)
+
+From the project directory in WSL, with the existing Hadoop and Python environment installed:
+
+```bash
+source scripts/env.sh
+python -m src.hourly_download
+python -m src.hourly_download --status
+bash scripts/start_hadoop.sh
+bash scripts/run_pipeline.sh --upload-only
+bash scripts/run_pipeline.sh
+python -m src.validate_results
+bash scripts/start.sh
+```
+
+Open-Meteo weights the requests by date span, variables, models and locations. City-year batches are checksum-verified and reused. The downloader records weighted attempts in a persistent quota journal and enforces rolling limits. The full default job needs more than one free quota day. Exit code 75 means the downloader paused for a quota limit. When the window resets, rerun the same download command. Progress appears per batch, and an interrupted run resumes from verified files. [Open-Meteo usage limits](https://open-meteo.com/en/terms) · [Weighted API calls](https://open-meteo.com/en/pricing#plans)
+
+To process available batches before the full scope is available, pass `--allow-partial` to either hourly pipeline command above. For example:
+
+```bash
+bash scripts/run_pipeline.sh --upload-only --allow-partial
+bash scripts/run_pipeline.sh --allow-partial
+python -m src.validate_results
+bash scripts/start.sh
+```
+
+The Overview and Data Quality pages show partial coverage against the configured scope. To run independently while port 8501 is occupied, override `CLIMATESCOPE_PORT`.
+
+### Scope, storage and aggregation
+
+- Set `CLIMATESCOPE_HOURLY_CITIES` to comma-separated catalog names. Set `CLIMATESCOPE_HOURLY_START` and `CLIMATESCOPE_HOURLY_END` to inclusive ISO dates. Keep those settings the same across download, processing, validation and dashboard commands. An alternate catalog can use `CLIMATESCOPE_HOURLY_CATALOG`.
+- Hourly CSV files are cached under `data/hourly/raw` by city and year. `CLIMATESCOPE_HOURLY_DATA` can point to another compatible filesystem location. Under the default HDFS configuration, expanded scopes live under `/climatescope-hourly/<scope-id>`, with immutable checksum-addressed raw files and immutable processed runs. Upload rechecks each HDFS batch against its local SHA-256.
+- The hourly variables are ERA5 `temperature_2m` in °C, `rain` in mm and `relative_humidity_2m` in percent. The loader verifies the archive time grid and preserves null weather values. Spark removes repeated identical lines and quarantines conflicting city-hour rows, malformed values, missing variables and invalid timestamps or coordinates.
+- Each city-day needs 24 distinct valid hourly records for analytics. Day coverage separately records days with 1–23 valid hours and days with zero. Daily rainfall sums the preceding-hour rain increments using the API's Asia/Kolkata timestamp labels. Daily temperature extrema are the lowest and highest sampled hourly temperatures. The archived demo uses Open-Meteo's original daily series.
+- Hourly Parquet is Snappy-compressed and partitioned by year, with multiple writer partitions for larger years. Dashboard queries use precomputed monthly sums, counts and extrema. The default Spark settings remain `local[2]` and a 2 GB driver. Use `CLIMATESCOPE_SPARK_MASTER`, `CLIMATESCOPE_SPARK_MEMORY` or `CLIMATESCOPE_HOURLY_SHUFFLE_PARTITIONS` for tuning.
+- The independent validator stages published hourly Parquet from HDFS in a temporary directory and reads batches of at most 32,768 hourly rows. It verifies day coverage and the daily calculations, then checks all six analyses and selected dashboard filters.
+
+To benchmark the published snapshot, run the same HDFS read, daily aggregation and six analyses with each Spark master. The benchmark keeps the published run unchanged and records measured times in that run's local directory.
+
+```bash
+for threads in 1 2 4; do
+  CLIMATESCOPE_SPARK_MASTER="local[$threads]" python -m src.hourly_pipeline --benchmark
+done
+```
 
 ## One-time setup for another installation
 
@@ -38,9 +85,9 @@ bash scripts/init_namenode.sh --approve-new
 bash scripts/start.sh
 ```
 
-## Run individual stages
+## Archived five-city demo and CSV import
 
-From the Ubuntu project directory, use these commands. The scripts set `JAVA_HOME`, `HADOOP_HOME`, `HADOOP_CONF_DIR` and the virtual environment PATH for their child processes.
+The archived daily dataset, HDFS directories and published runs are available through the command line. Run these commands from the Ubuntu project directory.
 
 ```bash
 source scripts/env.sh
@@ -50,9 +97,8 @@ hdfs dfsadmin -report
 python -m src.download_data
 python -m src.hdfs_utils upload
 bash scripts/hdfs_demo.sh
-bash scripts/run_pipeline.sh
-python -m src.validate_results
-bash scripts/run_app.sh
+CLIMATESCOPE_PROFILE=demo bash scripts/run_pipeline.sh
+CLIMATESCOPE_PROFILE=demo python -m src.validate_results
 ```
 
 The downloader caches validated API responses and records timezone, source, ERA5 model, city/grid coordinates, coverage and dataset SHA-256. Rain uses `rain_sum` in mm. Humidity uses the daily mean in percent, with a complete 24-hour humidity average as fallback if the API rejects the daily variable. Temperatures are in °C. The downloaded data is licensed CC BY 4.0. [Open-Meteo Historical Weather API](https://open-meteo.com/en/docs/historical-weather-api)
@@ -65,8 +111,8 @@ date,city,latitude,longitude,temperature_mean,temperature_max,temperature_min,ra
 
 ```bash
 python -m src.download_data --import-csv /absolute/path/weather.csv --source 'Provider, real model and attribution'
-bash scripts/run_pipeline.sh
-python -m src.validate_results
+CLIMATESCOPE_PROFILE=demo bash scripts/run_pipeline.sh
+CLIMATESCOPE_PROFILE=demo python -m src.validate_results
 ```
 
 ## Outputs and analysis

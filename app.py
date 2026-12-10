@@ -1,6 +1,7 @@
 import streamlit as st
 
 from src.dashboard_utils import read_current
+from src.profiles import hourly_profile
 from src.ui import filters, result_data
 
 st.set_page_config(page_title="ClimateScope", page_icon="🌦️", layout="wide",
@@ -24,12 +25,13 @@ page = st.navigation([
     st.Page("src/views/hdfs_explorer.py", title="HDFS Explorer", icon=":material/storage:"),
     st.Page("src/views/data_quality.py", title="Data Quality and Validation", icon=":material/fact_check:"),
 ])
+profile = hourly_profile()
 if page.title in {"Overview", "Weather Analytics"}:
     # Widgets in the entry point retain one identity across both pages.
     try:
-        months, _ = result_data(read_current())
+        months, _ = result_data(read_current(profile))
     except (FileNotFoundError, ValueError, KeyError, OSError):
         pass  # The selected page shows the detailed output error.
     else:
-        filters(months)
+        filters(months, profile)
 page.run()

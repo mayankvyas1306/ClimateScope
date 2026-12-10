@@ -69,19 +69,19 @@ def upload():
             "output": result.stdout.strip()}
 
 
-def download(expected=None):
+def download(expected=None, uri=None):
     with tempfile.TemporaryDirectory(prefix="climatescope-hdfs-") as location:
         local = Path(location) / "weather_data.csv"
-        command("dfs", "-get", address() + cfg.HDFS_RAW, str(local))
+        command("dfs", "-get", uri or address() + cfg.HDFS_RAW, str(local))
         checksum = sha256(local)
         if expected and checksum != expected:
             raise HDFSError(f"Downloaded SHA-256 differs from expected SHA-256: {checksum}")
         return local.read_bytes(), checksum
 
 
-def preview(limit=12):
-    uri = address()
-    process = subprocess.Popen(["hdfs", "dfs", "-cat", uri + cfg.HDFS_RAW],
+def preview(limit=12, uri=None):
+    uri = uri or address() + cfg.HDFS_RAW
+    process = subprocess.Popen(["hdfs", "dfs", "-cat", uri],
                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
     # An OS-level deadline bounds the Java command independently of line buffering.
     try:

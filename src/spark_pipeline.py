@@ -20,10 +20,10 @@ from src.storage import read_json, sha256, write_json
 LOG = logging.getLogger(__name__)
 
 
-def spark_session(name="ClimateScope"):
+def spark_session(name="ClimateScope", shuffle_partitions=4):
     session = (SparkSession.builder.master(cfg.SPARK_MASTER).appName(name)
                .config("spark.driver.memory", cfg.SPARK_MEMORY)
-               .config("spark.sql.shuffle.partitions", "4")
+               .config("spark.sql.shuffle.partitions", str(shuffle_partitions))
                .config("spark.sql.session.timeZone", cfg.TIMEZONE)
                .config("spark.ui.enabled", "false")
                .config("spark.ui.showConsoleProgress", "false")
@@ -33,9 +33,10 @@ def spark_session(name="ClimateScope"):
 
 
 @contextmanager
-def processing_lock():
-    cfg.OUTPUT.mkdir(parents=True, exist_ok=True)
-    with (cfg.OUTPUT / ".pipeline.lock").open("a") as lock:
+def processing_lock(output=None):
+    output = output if output is not None else cfg.OUTPUT
+    output.mkdir(parents=True, exist_ok=True)
+    with (output / ".pipeline.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
