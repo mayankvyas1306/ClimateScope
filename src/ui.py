@@ -111,6 +111,12 @@ def filters(months, profile=None):
     for label, values in options.items():
         key = f"{prefix}widget_{label}"
         current = st.session_state.get(f"{prefix}selection_{label}", defaults[label])
+        if label == "Years":
+            previous = st.session_state.get(f"{prefix}available_years")
+            if previous is not None and previous != values and current == previous:
+                st.session_state[key] = values
+                current = values
+            st.session_state[f"{prefix}available_years"] = values
         valid = [value for value in current if value in values]
         if key not in st.session_state or any(value not in values for value in st.session_state[key]):
             st.session_state[key] = valid

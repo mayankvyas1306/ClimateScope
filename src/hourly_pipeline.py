@@ -13,6 +13,7 @@ from pyspark.sql import functions as F
 
 import config as cfg
 from src import analytics
+from src.hourly_download import manifest, source_fingerprint
 from src.hourly_ingest import filesystem, hdfs_stats, upload
 from src.hourly_processing import clean_hourly, coverage_summary, daily_from_hourly, read_hourly
 from src.profiles import hourly_profile
@@ -39,19 +40,19 @@ def save_hours(cleaned, path):
      .option("compression", "snappy").partitionBy("year").parquet(path))
 
 
-def process(profile, *, allow_partial=False, upload_only=False):
+def process(profile, *, allow_partial=False, upload_only=False, source=None):
     with processing_lock(profile.output):
-        return process_locked(profile, allow_partial=allow_partial, upload_only=upload_only)
+        return process_locked(profile, allow_partial=allow_partial, upload_only=upload_only, source=source)
 
 
-def process_locked(profile, *, allow_partial, upload_only):
+def process_locked(profile, *, allow_partial, upload_only, source):
     spark = spark_for_hourly()
     run_id = uuid4().hex
     started_at = datetime.now(UTC).isoformat()
     stage = None
     try:
         ingest_started = time.monotonic()
-        ingested = upload(profile, spark, allow_partial=allow_partial)
+        ingested = upload(profile, spark, allow_partial=allow_partial, source=source)
         upload_seconds = round(time.monotonic() - ingest_started, 2)
         if upload_only:
             return {"source_record_count": ingested["source"]["record_count"], "raw": ingested["storage"],
@@ -127,6 +128,34 @@ def process_locked(profile, *, allow_partial, upload_only):
         spark.stop()
 
 
+def newer_snapshot(published, candidate):
+    current_paths = {batch["path"] for batch in published["source_dataset"]["batches"]}
+    candidate_paths = {batch["path"] for batch in candidate["batches"]}
+    return current_paths <= candidate_paths and published["source_sha256"] != source_fingerprint(candidate)
+
+
+def start_from_cache(profile, *, allow_partial=False):
+    from src.dashboard_utils import load_months, read_current
+
+    try:
+        run = read_current(profile)
+        load_months(run / "monthly_aggregates.csv")
+        published = read_json(run / "pipeline_metadata.json")
+    except (FileNotFoundError, ValueError, KeyError):
+        published = None
+    if published is None:
+        source = manifest(profile, require_complete=not allow_partial)
+        return process(profile, allow_partial=allow_partial, source=source)
+    try:
+        source = manifest(profile, require_complete=False)
+        if newer_snapshot(published, source):
+            return process(profile, allow_partial=True, source=source)
+    except Exception as exc:
+        LOG.exception("Hourly startup refresh failed")
+        print(f"Hourly refresh failed. Opening the previous verified run. {exc}", flush=True)
+    return {"run_id": published["run_id"], "raw_count": published["raw_count"], "status": "published"}
+
+
 def benchmark(profile):
     from src.dashboard_utils import read_current
 
@@ -164,6 +193,7 @@ def main():
     commands = parser.add_mutually_exclusive_group()
     commands.add_argument("--upload-only", action="store_true")
     commands.add_argument("--benchmark", action="store_true", help="Time the published hourly-to-analytics stage without publishing.")
+    commands.add_argument("--startup", action="store_true", help="Reuse the published run or process a larger verified cache.")
     args = parser.parse_args()
     cfg.LOGS.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(filename=cfg.LOGS / "hourly-pipeline.log", level=logging.INFO,
@@ -172,6 +202,8 @@ def main():
         profile = hourly_profile()
         if args.benchmark:
             result = benchmark(profile)
+        elif args.startup:
+            result = start_from_cache(profile, allow_partial=args.allow_partial)
         else:
             result = process(profile, allow_partial=args.allow_partial, upload_only=args.upload_only)
         print({key: val for key, val in result.items() if key not in {"source_dataset", "totals"}}, flush=True)

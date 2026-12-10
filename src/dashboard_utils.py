@@ -85,6 +85,22 @@ def kpis(frame):
     return overall.to_dict()
 
 
+def yearly_coverage(months, profile, provenance):
+    observed = months.groupby("year").agg(cities=("city", "nunique"), days=("record_count", "sum"))
+    downloaded = {}
+    for batch in provenance["batches"]:
+        year = int(batch["start"][:4])
+        downloaded[year] = downloaded.get(year, 0) + batch["hours"]
+    rows = []
+    for year in range(profile.start.year, profile.end.year + 1):
+        expected = expected_days([year], cfg.SEASONS, profile.start, profile.end) * len(profile.cities)
+        cities, days = observed.loc[year] if year in observed.index else (0, 0)
+        rows.append({"Year": year, "Cities in analytics": int(cities), "Downloaded hours": downloaded.get(year, 0),
+                     "Expected hours": expected * 24, "Complete city-days": int(days),
+                     "City-day coverage (%)": round(100 * days / expected, 2)})
+    return pd.DataFrame(rows)
+
+
 def read_current(profile=None):
     output = output_for(profile)
     pointer = output / "current.json"

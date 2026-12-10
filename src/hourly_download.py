@@ -2,6 +2,8 @@
 import argparse
 import csv
 import fcntl
+import hashlib
+import json
 import math
 import os
 import time
@@ -36,6 +38,7 @@ class Ledger:
             now = time.time()
             stream.seek(0)
             entries = [(float(t), int(w)) for t, w in (line.split() for line in stream) if float(t) > now - 86400]
+            delay = 0
             for seconds, allowance in LIMITS:
                 recent = [(t, w) for t, w in entries if t > now - seconds]
                 over = sum(w for _, w in recent) + weight - allowance
@@ -44,7 +47,9 @@ class Ledger:
                         over -= prior_weight
                         if over <= 0:
                             break
-                    return max(1, math.ceil(stamp + seconds - now))
+                    delay = max(delay, 1, math.ceil(stamp + seconds - now))
+            if delay:
+                return delay
             stream.seek(0, 2)
             stream.write(f"{now:.6f} {weight}\n")
             stream.flush()
@@ -77,10 +82,14 @@ def validate_hourly(payload, batch):
     return hourly
 
 
+def request_parameters(batch):
+    return dict(latitude=batch.city["latitude"], longitude=batch.city["longitude"],
+                start_date=str(batch.start), end_date=str(batch.end), timezone=cfg.TIMEZONE,
+                models=cfg.MODEL, hourly=",".join(VARIABLES))
+
+
 def acquire_batch(session, batch, path, ledger, max_wait):
-    params = dict(latitude=batch.city["latitude"], longitude=batch.city["longitude"],
-                  start_date=str(batch.start), end_date=str(batch.end), timezone=cfg.TIMEZONE,
-                  models=cfg.MODEL, hourly=",".join(VARIABLES))
+    params = request_parameters(batch)
     # One location, one model and three hourly variables. Round weight up per request.
     weight = math.ceil(batch.hours / (24 * 14))
     for attempt in range(cfg.API_RETRIES):
@@ -135,6 +144,8 @@ def cached(profile, batch):
     try:
         info = read_json(path.with_suffix(".json"))
         if (info["path"] == batch.path.as_posix() and info["hours"] == batch.hours
+                and info["city"] == batch.city["name"] and info["start"] == str(batch.start)
+                and info["end"] == str(batch.end) and info["requested"] == request_parameters(batch)
                 and info["bytes"] == path.stat().st_size and info["sha256"] == sha256(path)):
             return info
     except (FileNotFoundError, ValueError, KeyError):
@@ -156,6 +167,17 @@ def manifest(profile, require_complete=True):
             "record_count": count, "complete": count == profile.expected_days * 24, "batches": complete}
 
 
+def source_fingerprint(source):
+    entries = [(batch["path"], batch["sha256"]) for batch in source["batches"]]
+    return hashlib.sha256(json.dumps(entries).encode()).hexdigest()
+
+
+def download_order(profile):
+    """Fill each city's date range so a quota pause still leaves recent years available."""
+    city_order = {city["name"]: index for index, city in enumerate(profile.cities)}
+    return sorted(profile.batches(), key=lambda batch: (city_order[batch.city["name"]], batch.start))
+
+
 def download(profile, *, max_wait, batch_limit):
     profile.home.mkdir(parents=True, exist_ok=True)
     # Shared across scopes and resumptions on the same installation.
@@ -164,17 +186,18 @@ def download(profile, *, max_wait, batch_limit):
     ledger = Ledger(ledger_path)
     with (profile.home / ".download.lock").open("a") as lock, requests.Session() as session:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        downloaded, observed = 0, 0
-        for batch in profile.batches():
+        pending, observed = [], 0
+        for batch in download_order(profile):
             info = cached(profile, batch)
-            if not info:
-                if batch_limit and downloaded >= batch_limit:
-                    continue
-                info = acquire_batch(session, batch, profile.home / "raw" / batch.path, ledger, max_wait)
-                downloaded += 1
-                print(f"{info['city']} {info['start']} to {info['end']} | {info['hours']:,} rows | "
-                      f"{observed + info['hours']:,}/{profile.expected_days * 24:,} verified this pass", flush=True)
+            if info:
+                observed += info["hours"]
+            else:
+                pending.append(batch)
+        for batch in pending[:batch_limit or len(pending)]:
+            info = acquire_batch(session, batch, profile.home / "raw" / batch.path, ledger, max_wait)
             observed += info["hours"]
+            print(f"{info['city']} {info['start']} to {info['end']} | {info['hours']:,} rows | "
+                  f"{observed:,}/{profile.expected_days * 24:,} verified", flush=True)
 
 
 def main():
@@ -188,16 +211,20 @@ def main():
     try:
         profile = hourly_profile()
         code = 0
-        if not args.status:
-            try:
+        try:
+            if not args.status:
                 download(profile, max_wait=args.max_wait, batch_limit=args.batch_limit)
-            except QuotaPause as exc:
-                print(exc, flush=True)
-                code = 75
-        source = manifest(profile, require_complete=False)
-        write_json(profile.output.parent / "cache_manifest.json", source)
-        print(f"{source['record_count']:,}/{source['expected_hours']:,} verified hourly records, "
-              f"{len(source['batches'])} batches, profile {profile.key}", flush=True)
+        except QuotaPause as exc:
+            print(exc, flush=True)
+            code = 75
+        except KeyboardInterrupt:
+            print("Download interrupted. Verified batches remain available.", flush=True)
+            code = 130
+        finally:
+            source = manifest(profile, require_complete=False)
+            write_json(profile.output.parent / "cache_manifest.json", source)
+            print(f"{source['record_count']:,}/{source['expected_hours']:,} verified hourly records, "
+                  f"{len(source['batches'])} batches, profile {profile.key}", flush=True)
         return code
     except (OSError, RuntimeError, ValueError, requests.RequestException) as exc:
         parser.exit(1, f"{exc}\n")

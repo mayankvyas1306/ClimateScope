@@ -53,3 +53,10 @@ Baseline: [PROJECT_REQUIREMENTS.md](PROJECT_REQUIREMENTS.md), a byte-for-byte co
 - Removed the dataset picker. All four pages and normal startup use the hourly archive. The older daily result remains available through explicit legacy CLI commands.
 - Restarted the WSL dashboards on ports 8501 and 8502. Browser verification showed 1,551,720 source hours, 64,655 complete city-days, Analytics navigation, and no dataset selector. The published hourly run identifier remained the same.
 - The live regression run passed 30 tests and exposed two test-isolation issues. After correcting the temporary output pointer and isolating the legacy Spark subprocess, all three affected tests passed on rerun. Both startup scripts passed Bash syntax checks.
+
+### Restore the full range of published years
+
+- The previous run stopped at 2019 after acquisition paused at the weighted API limit. Resumed city by city, reused verified files, and published batches covering every year from 2016 through 2025. The rolling quota paused the download again after 354 of 500 city-year batches.
+- Published run `3499ce68a72545229e0ca2c55482faa1` processed 3,103,632 valid hourly records into 129,318 complete city-days. Coverage is 70.8% of the configured archive. It includes 50 cities in each of 2016–2018, 30 in 2019, and 29 in each of 2020–2025. The original daily demo pointer remained unchanged.
+- HDFS verified the 354 source CSVs. Spark local[2] took 66.84 seconds to process and publish the snapshot. Independent Pandas validation matched 299,793 of 299,793 checks. A subsequent startup check reused the same published run.
+- Browser verification confirmed all ten years, real 2025 results, the year-by-year coverage table, and validation for the larger run. The live suite passed 35 tests. A separate year-selection regression passed and verified that an open dashboard follows newly published years when all years were previously selected, while a custom selection is retained.

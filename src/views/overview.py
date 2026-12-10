@@ -1,5 +1,6 @@
 import streamlit as st
 
+from src.dashboard_utils import yearly_coverage
 from src.insights import observations
 from src.profiles import hourly_profile
 from src.storage import read_json
@@ -13,9 +14,12 @@ profile = hourly_profile()
 filtered, choices = active_filters(months, profile)
 start, end = filtered.date_min.min().date(), filtered.date_max.max().date()
 provenance = metadata["source_dataset"]
+available_years = sorted(months.year.unique())
+year_labels = ", ".join(map(str, available_years))
 st.markdown(f"**Dataset** · {provenance['source']} · {provenance.get('model', 'Declared model')} · {provenance['type']}")
 st.caption(f"{filtered.city.nunique()} selected cities · {start:%d %b %Y} to {end:%d %b %Y} · "
-           f"{months.city.nunique()} cities with daily results · Available years {months.year.min()}–{months.year.max()}")
+           f"{months.city.nunique()} cities with daily results")
+st.caption(f"Published years {year_labels}")
 if not provenance["complete"]:
     percent = 100 * metadata["raw_count"] / provenance["expected_hours"]
     st.info(f"Partial archive · {percent:.1f}% of the configured hourly scope was downloaded for this run.")
@@ -23,6 +27,8 @@ counts = [("Source hours", metadata["raw_count"]), ("Valid hours", metadata["cle
           ("Daily aggregates", metadata["daily_count"])]
 for column, (label, value) in zip(st.columns(3), counts):
     column.metric(label, f"{value:,}", border=True)
+with st.expander("Year-by-year data coverage"):
+    st.dataframe(yearly_coverage(months, profile, provenance), hide_index=True, width="stretch")
 raw, processed = metadata["raw_storage"], metadata["processed_storage"]
 st.caption(f"HDFS storage for this run · Raw {format_size(raw['bytes'])} · "
            f"Processed and analytics {format_size(processed['bytes'])} · "

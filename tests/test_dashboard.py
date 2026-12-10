@@ -32,6 +32,29 @@ def clicked(app, label):
     return next(widget for widget in app.button if widget.label == label).click().run(timeout=120)
 
 
+def test_year_filter_follows_new_results_without_overwriting_a_custom_selection(monkeypatch):
+    app = AppTest.from_string("""
+import os
+import pandas as pd
+from src.ui import filters
+
+years = list(range(2016, int(os.environ["CLIMATESCOPE_TEST_LAST_YEAR"]) + 1))
+months = pd.DataFrame({"city": "Mumbai", "year": years, "season": "Winter"})
+filters(months)
+""")
+    monkeypatch.setenv("CLIMATESCOPE_TEST_LAST_YEAR", "2019")
+    app.run()
+    assert app.sidebar.multiselect[1].value == list(range(2016, 2020))
+    monkeypatch.setenv("CLIMATESCOPE_TEST_LAST_YEAR", "2025")
+    app.run()
+    assert app.sidebar.multiselect[1].value == list(range(2016, 2026))
+    app.sidebar.multiselect[1].set_value([2025]).run()
+    monkeypatch.setenv("CLIMATESCOPE_TEST_LAST_YEAR", "2026")
+    app.run()
+    assert app.sidebar.multiselect[1].value == [2025]
+    assert "2026" in app.sidebar.multiselect[1].options
+
+
 def test_server_navigation_filters_and_chart_downloads(published_hourly, monkeypatch):
     profile, run = published_hourly
     # Even an explicit legacy CLI setting must leave the dashboard on hourly data.
@@ -47,7 +70,8 @@ def test_server_navigation_filters_and_chart_downloads(published_hourly, monkeyp
     assert len(app.get("plotly_chart")) == 4
 
     source = load_months(run / "monthly_aggregates.csv")
-    row = source.iloc[0]
+    assert app.sidebar.multiselect[1].options == [str(year) for year in sorted(source.year.unique())]
+    row = source.sort_values("year", ascending=False).iloc[0]
     city, year, season = row.city, int(row.year), row.season
     app.sidebar.multiselect[0].set_value([city]).run(timeout=90)
     app.sidebar.multiselect[1].set_value([year]).run(timeout=90)

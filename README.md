@@ -10,7 +10,7 @@ Run this from the cloned project directory in Ubuntu or WSL. Keep the terminal o
 bash scripts/start.sh
 ```
 
-Open [ClimateScope](http://localhost:8501). On a cold start, HDFS may take about 35 seconds to leave safe mode. The script checks the live cluster and opens the published hourly results. For a new installation, follow the hourly download and processing steps below first. Each teammate gets a separate local HDFS instance and dataset cache. Use `Ctrl+C` to stop Streamlit. In Ubuntu, stop the dedicated Hadoop daemons with `bash scripts/stop_hadoop.sh` when finished.
+Open [ClimateScope](http://localhost:8501). On a cold start, HDFS may take about 35 seconds to leave safe mode. Startup checks the verified cache and publishes new batches when they extend the current run. If a refresh fails, the last successful results remain available. For a new installation, follow the hourly download and processing steps below first. Each teammate gets a separate local HDFS instance and dataset cache. Use `Ctrl+C` to stop Streamlit. In Ubuntu, stop the dedicated Hadoop daemons with `bash scripts/stop_hadoop.sh` when finished.
 
 ## Hourly dataset
 
@@ -40,7 +40,7 @@ python -m src.validate_results
 bash scripts/start.sh
 ```
 
-The Overview and Data Quality pages show partial coverage against the configured scope. To run independently while port 8501 is occupied, override `CLIMATESCOPE_PORT`.
+The downloader fills the timeline city by city, so later years can become available before the entire archive is finished. The year filter only offers years with complete city-days in the published run. Open **Year-by-year data coverage** on Overview to see the expected and downloaded hours and the number of cities represented for each year. To run independently while port 8501 is occupied, override `CLIMATESCOPE_PORT`.
 
 ### Scope, storage and aggregation
 
@@ -82,7 +82,9 @@ Only for a new dedicated installation, review the two HDFS storage directories b
 
 ```bash
 bash scripts/init_namenode.sh --approve-new
-bash scripts/start.sh
+source scripts/env.sh
+python -m src.hourly_download
+bash scripts/start.sh --allow-partial
 ```
 
 ## Archived five-city demo and CSV import
@@ -117,7 +119,7 @@ CLIMATESCOPE_PROFILE=demo python -m src.validate_results
 
 ## Outputs and analysis
 
-HDFS holds the source under `/climatescope/raw`, cleaned and rejected Parquet under `/climatescope/processed`, and the six analytical Parquet directories under `/climatescope/analytics`. Local exports use immutable `data/output/runs/<run-id>/` directories selected by `data/output/current.json`. Each contains six report CSVs, sufficient monthly statistics, cleaned Parquet, bounded previews, quality JSON and run metadata. Stable validation exports live in `data/validation`. Previous successful local runs remain readable after failures.
+The hourly profile stores source CSVs under `/climatescope-hourly/<scope-id>/raw` and Parquet under the `processed` and `analytics` directories of each HDFS run. Published local results are under `data/hourly/profiles/<scope-id>/output/runs/<run-id>`, with validation under the profile's `validation` directory. Each published run includes report CSVs, monthly statistics, cleaned daily Parquet, bounded previews, quality JSON and run metadata. Earlier successful runs remain readable after failures.
 
 The six analyses cover monthly temperature, seasonal weather, rainfall, humidity, city comparison and yearly trends. Monthly sums and counts support exact filter recombination. Rainy days use a threshold of 2.5 mm. Seasons group January–February as Winter, March–May as Summer / Pre-monsoon, June–September as Monsoon, and October–December as Post-monsoon. Local onset and withdrawal vary city to city. Combined rainfall sums across selected cities. City-day counts use each city's valid daily records. Year-over-year changes require consecutive years and use the selected seasons.
 
@@ -125,14 +127,14 @@ The six analyses cover monthly temperature, seasonal weather, rainfall, humidity
 
 ```bash
 bash scripts/run_tests.sh
-# With scripts/start.sh running in a separate terminal
-bash scripts/run_tests.sh --live
+# With the hourly dashboard and HDFS running
+CLIMATESCOPE_TEST_HOURLY_DATA="$PWD/data/hourly" bash scripts/run_tests.sh --live tests/test_dashboard.py tests/test_hourly.py
 ```
 
-The default suite uses a labelled, manually calculated fixture. The live suite contacts Open-Meteo, exercises the real HDFS cluster and dashboard, reruns Spark, compares results across runs and runs the Pandas validator. Results go to `logs/pytest-results.xml`. Logs for pipeline and validation are in `logs`; Hadoop daemon logs are in `~/.local/share/climatescope/logs`.
+The default suite uses labelled fixtures. The hourly live tests check the published snapshot in HDFS, its independent Pandas validation and the running dashboard. For the legacy live tests in `tests/test_hdfs_integration.py`, use a separate `CLIMATESCOPE_DATA` containing the demo data and a dedicated test `CLIMATESCOPE_HDFS_BASE`. Results go to `logs/pytest-results.xml`. Hadoop daemon logs are in `~/.local/share/climatescope/logs`.
 
 - If HDFS is disconnected, run `hdfs getconf -confKey fs.defaultFS` and `hdfs dfsadmin -report`. Verify the expected URI and one live DataNode. Let HDFS exit safe mode before uploading.
-- If Spark fails, check Java 17, the native Linux virtual environment, and `logs/pipeline.log`. The local defaults are `local[2]` and a 2 GB driver.
+- If Spark fails, check Java 17, the native Linux virtual environment, and `logs/hourly-pipeline.log`. The local defaults are `local[2]` and a 2 GB driver.
 - If Streamlit's port is occupied, run `CLIMATESCOPE_PORT=8502 bash scripts/start.sh`. From Windows check `curl.exe http://127.0.0.1:8501/_stcore/health` using the chosen port.
 - For a separately managed cluster, set `HADOOP_HOME`, `HADOOP_CONF_DIR`, optionally `CLIMATESCOPE_HDFS_URI` and `CLIMATESCOPE_HDFS_BASE`, then use `run_pipeline.sh` and `run_app.sh` with that cluster already running.
 
@@ -149,4 +151,4 @@ See [TASKS.md](TASKS.md) for acceptance evidence and [AI_PROMPTS.md](docs/AI_PRO
 | `data/` | Real source CSV and provenance, published Spark runs and validation exports |
 | `docs/` and `logs/` | AI assistance log, live screenshots and actual test evidence |
 
-[Overview screenshot](docs/screenshots/overview.jpg) · [Weather Analytics screenshot](docs/screenshots/analytics.jpg)
+[Archived daily Overview screenshot](docs/screenshots/overview.jpg) · [Archived daily Weather Analytics screenshot](docs/screenshots/analytics.jpg)

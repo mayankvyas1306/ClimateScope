@@ -1,10 +1,8 @@
 """Copy a verified cache snapshot into immutable, checksum-addressed HDFS batches."""
-import hashlib
-import json
 from pathlib import Path
 
 from src import hdfs_utils
-from src.hourly_download import manifest
+from src.hourly_download import manifest, source_fingerprint
 from src.storage import write_json
 
 
@@ -41,6 +39,8 @@ def hdfs_stats(fs, path, files):
 
 def upload(profile, spark, *, allow_partial, source=None):
     source = source if source is not None else manifest(profile, require_complete=not allow_partial)
+    if not allow_partial and not source["complete"]:
+        raise ValueError("The hourly cache is partial. Resume acquisition or use --allow-partial.")
     if not source["batches"]:
         raise ValueError("No verified hourly batches have been downloaded.")
     cluster = hdfs_utils.status()
@@ -65,8 +65,7 @@ def upload(profile, spark, *, allow_partial, source=None):
         files.append(location)
         if len(files) % 25 == 0 or len(files) == len(source["batches"]):
             print(f"HDFS verified {len(files)}/{len(source['batches'])} hourly CSV batches.", flush=True)
-    fingerprint = hashlib.sha256(json.dumps([(b["path"], b["sha256"]) for b in source["batches"]]).encode()).hexdigest()
-    upload_record = {"profile": profile.key, "source": source, "source_sha256": fingerprint, "files": files,
+    upload_record = {"profile": profile.key, "source": source, "source_sha256": source_fingerprint(source), "files": files,
                      "storage": hdfs_stats(fs, path, files), "root": root}
     write_json(profile.output.parent / "uploaded.json", upload_record)
     return upload_record

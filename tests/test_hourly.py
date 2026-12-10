@@ -3,8 +3,9 @@ from datetime import date, timedelta
 import pandas as pd
 import pytest
 
-from src.dashboard_utils import expected_days, read_current
-from src.hourly_download import Ledger, VARIABLES, validate_hourly
+from src.dashboard_utils import expected_days, read_current, yearly_coverage
+from src.hourly_download import Ledger, VARIABLES, download_order, source_fingerprint, validate_hourly
+from src.hourly_pipeline import newer_snapshot
 from src.hourly_processing import clean_hourly, coverage_summary, daily_from_hourly
 from src.hourly_validation import independently_group
 from src.profiles import Batch, HourlyProfile, hourly_profile
@@ -57,6 +58,37 @@ def test_quota_persists_across_process_instances(tmp_path, monkeypatch):
     assert Ledger(ledger_path).reserve(27) == 60
     monkeypatch.setattr("src.hourly_download.time.time", lambda: 100061.0)
     assert Ledger(ledger_path).reserve(27) == 0
+
+
+def test_download_prioritizes_a_complete_timeline():
+    other = {"name": "Mumbai", "latitude": 19.076, "longitude": 72.8777}
+    profile = HourlyProfile((CITY, other), date(2019, 1, 1), date(2021, 12, 31))
+    ordered = [(batch.city["name"], batch.start.year) for batch in download_order(profile)]
+    assert ordered == [
+        ("Bengaluru", 2019), ("Bengaluru", 2020), ("Bengaluru", 2021),
+        ("Mumbai", 2019), ("Mumbai", 2020), ("Mumbai", 2021),
+    ]
+
+
+def test_startup_republishes_only_a_new_snapshot_that_preserves_coverage():
+    old = {"batches": [{"path": "2019.csv", "sha256": "old"}]}
+    published = {"source_dataset": old, "source_sha256": source_fingerprint(old)}
+    newer = {"batches": [*old["batches"], {"path": "2020.csv", "sha256": "new"}]}
+    assert newer_snapshot(published, newer)
+    assert not newer_snapshot(published, old)
+    assert not newer_snapshot(published, {"batches": newer["batches"][1:]})
+
+
+def test_coverage_table_labels_unavailable_years_and_leap_years():
+    profile = HourlyProfile((CITY,), date(2019, 1, 1), date(2020, 12, 31))
+    months = pd.DataFrame({"city": ["Bengaluru"], "year": [2020], "record_count": [31]})
+    source = {"batches": [{"start": "2020-01-01", "hours": 31 * 24}]}
+    coverage = yearly_coverage(months, profile, source).set_index("Year")
+    assert coverage.loc[2019, "Cities in analytics"] == 0
+    assert coverage.loc[2019, "Downloaded hours"] == 0
+    assert coverage.loc[2020, "Downloaded hours"] == 31 * 24
+    assert coverage.loc[2020, "Expected hours"] == 366 * 24
+    assert coverage.loc[2020, "City-day coverage (%)"] == pytest.approx(8.47)
 
 
 def test_hourly_cleaning_and_daily_rollup_are_genuine_spark(spark, tmp_path):

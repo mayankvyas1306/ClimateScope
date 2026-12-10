@@ -27,6 +27,9 @@ def render(profile, status):
     except FileNotFoundError:
         pass
     if metadata:
+        pending = (snapshot["record_count"] - metadata["raw_count"]) if snapshot else 0
+        if pending > 0:
+            st.info(f"The verified cache has {pending:,} more hours. Run the pipeline to publish them.")
         latest = metadata["hdfs_run"]
         paths = ["processed/clean_hourly", "processed/rejected_hours", "processed/day_coverage",
                  "processed/daily_weather"]
